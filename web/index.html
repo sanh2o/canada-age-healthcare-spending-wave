@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Silver Tsunami Curve · Canada’s Age-Spending Wave</title>
+  <meta name="description" content="Public-report relative age-spending multipliers across eight Canadian provinces: project how demographic aging alone lifts healthcare budgets (2024–2045) vs. medical inflation and healthy aging.">
+  <meta property="og:title" content="The Silver Tsunami Curve · Canada’s Age-Spending Wave">
+  <meta property="og:image" content="og-card.png">
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <header class="mast"><div class="in"></div></header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Health Economics · Aging Cohorts · TeraCanada</div>
+      <h1>An 85+ Canadian costs ~12× a 30-year-old per year</h1>
+      <p class="lede">Even at 0% medical price inflation, shifting cohorts into the 65+ and 85+ bands pushes provincial healthcare budgets sharply upward. Using stylized public-report relative age-spending ratios, this simulator separates pure demographic gravity from price inflation across eight provinces.</p>
+    </section>
+
+    <div class="kpis" id="hero-kpis"></div>
+
+    <div class="panel">
+      <div class="panel-h">
+        <h2>The J-shaped age-spending multiplier curve (15–34 = 1.0×)</h2>
+        <span class="note">Stylized public-report relative per-capita health spending ratios</span>
+      </div>
+      <div id="chart-j"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h">
+        <h2>Pure demographic spending pressure by 2040 (0% medical inflation)</h2>
+        <span class="note">Percent lift in real per-capita spending from aging cohorts alone</span>
+      </div>
+      <div id="chart-prov"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Provincial aging ledger</h2><a class="note" href="calculator.html">Open 2024–2045 budget simulator →</a></div>
+      <div class="tw"><table id="tbl-prov"></table></div>
+    </div>
+
+    <div class="callout">
+      <b>License &amp; scope note:</b> Uses only rounded public-report relative age-spending ratios and approximate 2024 provincial demographic baselines (zero restricted raw workbook rows redistributed). Intended for policy intuition and education.
+    </div>
+  </main>
+  <footer><div class="in"></div></footer>
+  <script type="module">
+    import { COL, fmt, renderChrome, hBars, clear } from './js/kit.js';
+    import { evaluateProvince } from './js/model.js';
+
+    renderChrome({
+      brandMain: 'Silver Tsunami',
+      brandSub: 'TeraCanada',
+      repo: 'https://github.com/sanh2o/canada-age-healthcare-spending-wave',
+      tabs: [['home', 'index.html', 'Provinces'], ['calc', 'calculator.html', 'Calculator'], ['meth', 'methods.html', 'Methods & sources']],
+      active: 'home',
+      footerHtml: '<span>Stylized public-report relative age-spending ratios (Canada)</span><span><a href="methods.html">Methods &amp; sources</a></span>',
+    });
+
+    const data = await (await fetch('./data/provinces.json')).json();
+    const evals0 = data.provinces.map((p) => evaluateProvince(p, data.age_bands, { targetYear: 2040, realInflationPctYr: 0 }));
+    const oldest = [...evals0].sort((a, b) => b.demoPctIncrease - a.demoPctIncrease)[0];
+    const bc = evals0.find((e) => e.id === 'BC');
+
+    document.getElementById('hero-kpis').innerHTML = `
+      <div class="kpi"><span class="k">85+ vs. 15–34 cost ratio</span><b>12.2×</b><span class="s">Classic J-shaped health curve</span></div>
+      <div class="kpi"><span class="k">Steepest 2040 demo lift</span><b>+${fmt.n(oldest.demoPctIncrease, 1)}%</b><span class="s">${oldest.name} (0% inflation)</span></div>
+      <div class="kpi"><span class="k">BC pure aging lift (2040)</span><b>+${fmt.n(bc.demoPctIncrease, 1)}%</b><span class="s">Workers/85+: ${fmt.n(bc.workersPer85_2024, 0)} → ${fmt.n(bc.workersPer85_T, 0)}</span></div>
+      <div class="kpi"><span class="k">Provinces modeled</span><b>${data.provinces.length}</b><span class="s">2024 → 2045 horizon</span></div>
+    `;
+
+    hBars(clear(document.getElementById('chart-j')), data.age_bands.map((b) => [
+      `Age ${b.label}`, b.ratio, b.id === '85+' ? COL.terra : b.ratio > 3 ? COL.ochre : COL.teal,
+    ]), { W: 640, left: 100, unit: (v) => `${fmt.n(v, 2)}×` });
+
+    hBars(clear(document.getElementById('chart-prov')), [...evals0].sort((a, b) => b.demoPctIncrease - a.demoPctIncrease)
+      .map((e) => [e.name, e.demoPctIncrease, e.demoPctIncrease > 15 ? COL.terra : COL.indigo]),
+      { W: 640, left: 185, unit: (v) => `+${fmt.n(v, 1)}%` });
+
+    document.getElementById('tbl-prov').innerHTML = `<thead><tr>
+      <th>Province</th><th class="num">2024 $/capita</th><th class="num">65+ share</th><th class="num">2040 aging lift</th><th class="num">Workers / 85+ (2040)</th>
+    </tr></thead><tbody>${data.provinces.map((p, i) => {
+      const e = evals0[i];
+      return `<tr>
+        <td><a href="calculator.html?id=${p.id}"><b>${p.name}</b></a></td>
+        <td class="num">CAD $${fmt.n(p.spend_cad_pc_2024)}</td>
+        <td class="num">${fmt.n(p.share_65_2024 * 100, 1)}%</td>
+        <td class="num">+${fmt.n(e.demoPctIncrease, 1)}%</td>
+        <td class="num">${fmt.n(e.workersPer85_T, 1)}</td>
+      </tr>`;
+    }).join('')}</tbody>`;
+  </script>
+</body>
+</html>

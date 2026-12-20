@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>2024–2045 Health Budget Simulator · Silver Tsunami Curve</title>
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <header class="mast"><div class="in"></div></header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Interactive Demographic &amp; Fiscal Pressure Simulator</div>
+      <h1>Separate aging cohorts from medical price inflation</h1>
+      <p class="lede">Pick a province and adjust horizon year, real medical inflation, healthy-aging compression, and working-age immigration offset.</p>
+    </section>
+
+    <div class="controls">
+      <label class="ctl">Province
+        <select id="sel-prov"></select>
+      </label>
+      <label class="ctl">Target year: <b id="lbl-yr"></b>
+        <input id="rng-yr" type="range" min="2024" max="2045" step="1" value="2040">
+      </label>
+      <label class="ctl">Real medical inflation (%/yr): <b id="lbl-inf"></b>
+        <input id="rng-inf" type="range" min="0" max="4" step="0.25" value="1.5">
+      </label>
+      <label class="ctl">Healthy-aging reduction (%): <b id="lbl-ha"></b>
+        <input id="rng-ha" type="range" min="0" max="30" step="5" value="0">
+      </label>
+      <label class="ctl">Working-age imm. offset (%/yr): <b id="lbl-imm"></b>
+        <input id="rng-imm" type="range" min="0" max="2" step="0.25" value="0.5">
+      </label>
+    </div>
+
+    <div class="kpis" id="calc-kpis"></div>
+
+    <div class="panel">
+      <div class="panel-h">
+        <h2>Provincial healthcare budget decomposition (CAD $B)</h2>
+        <span class="note">2024 baseline vs. aging alone vs. aging + medical inflation</span>
+      </div>
+      <div id="chart-bud"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h">
+        <h2>Senior cohort share shift (2024 vs. target year, %)</h2>
+        <span class="note">Teal = 2024 · Terracotta = projected target year</span>
+      </div>
+      <div id="chart-age"></div>
+    </div>
+
+    <div class="callout" id="prov-note"></div>
+  </main>
+  <footer><div class="in"></div></footer>
+  <script type="module">
+    import { COL, fmt, renderChrome, hBars, clear } from './js/kit.js';
+    import { evaluateProvince } from './js/model.js';
+
+    renderChrome({
+      brandMain: 'Silver Tsunami',
+      brandSub: 'TeraCanada',
+      repo: 'https://github.com/sanh2o/canada-age-healthcare-spending-wave',
+      tabs: [['home', 'index.html', 'Provinces'], ['calc', 'calculator.html', 'Calculator'], ['meth', 'methods.html', 'Methods & sources']],
+      active: 'calc',
+      footerHtml: '<span>Stylized public-report relative age-spending ratios</span><span><a href="methods.html">Methods &amp; sources</a></span>',
+    });
+
+    const data = await (await fetch('./data/provinces.json')).json();
+    const selP = document.getElementById('sel-prov');
+    data.provinces.forEach((p) => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = `${p.name} (${p.id})`;
+      selP.appendChild(o);
+    });
+    const rYr = document.getElementById('rng-yr');
+    const rInf = document.getElementById('rng-inf');
+    const rHa = document.getElementById('rng-ha');
+    const rImm = document.getElementById('rng-imm');
+
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('id') && data.provinces.some((p) => p.id === qs.get('id'))) selP.value = qs.get('id');
+    else selP.value = 'BC';
+
+    function render() {
+      const p = data.provinces.find((x) => x.id === selP.value) || data.provinces[0];
+      const params = { targetYear: +rYr.value, realInflationPctYr: +rInf.value, healthyAgingPct: +rHa.value, immOffsetPctYr: +rImm.value };
+      document.getElementById('lbl-yr').textContent = `${params.targetYear}`;
+      document.getElementById('lbl-inf').textContent = `${params.realInflationPctYr.toFixed(2)}%/yr`;
+      document.getElementById('lbl-ha').textContent = `${params.healthyAgingPct}%`;
+      document.getElementById('lbl-imm').textContent = `${params.immOffsetPctYr.toFixed(2)}%/yr`;
+      history.replaceState(null, '', `?${new URLSearchParams({ id: p.id, yr: params.targetYear, inf: params.realInflationPctYr }).toString()}`);
+
+      const e = evaluateProvince(p, data.age_bands, params);
+      document.getElementById('calc-kpis').innerHTML = `
+        <div class="kpi"><span class="k">Projected per-capita</span><b>$${fmt.n(e.pcTotal, 0)}</b><span class="s">+${fmt.n(e.totalPctIncrease, 1)}% vs. $${fmt.n(e.pc2024)}</span></div>
+        <div class="kpi"><span class="k">Pure aging lift</span><b>+${fmt.n(e.demoPctIncrease, 1)}%</b><span class="s">Inflation lift: +${fmt.n(e.inflPctIncrease, 1)}%</span></div>
+        <div class="kpi"><span class="k">Workers per 85+ senior</span><b>${fmt.n(e.workersPer85_T, 1)}</b><span class="s">Down from ${fmt.n(e.workersPer85_2024, 1)} in 2024</span></div>
+        <div class="kpi"><span class="k">Extra cost per worker</span><b>+$${fmt.n(e.extraTaxPerWorkerCad, 0)}/yr</b><span class="s">Real CAD vs. 2024</span></div>
+      `;
+
+      hBars(clear(document.getElementById('chart-bud')), [
+        ['2024 Baseline', e.budget2024B, COL.slate],
+        [`${params.targetYear} (Aging only)`, e.budgetDemoB, COL.ochre],
+        [`${params.targetYear} (Aging + Infl.)`, e.budgetTotalB, COL.terra],
+      ], { W: 640, left: 195, unit: (v) => `CAD $${fmt.n(v, 1)}B` });
+
+      const rows = ['65-74', '75-84', '85+'].flatMap((id) => {
+        const b0 = e.bands2024.find((b) => b.id === id);
+        const b1 = e.bandsTarget.find((b) => b.id === id);
+        return [[`${id} (2024)`, b0.share * 100, COL.teal], [`${id} (${params.targetYear})`, b1.share * 100, COL.terra]];
+      });
+      hBars(clear(document.getElementById('chart-age')), rows, { W: 640, left: 130, unit: (v) => `${fmt.n(v, 1)}%` });
+
+      document.getElementById('prov-note').innerHTML = `<b>${p.name} (${params.targetYear}):</b> The 85+ share shifts from <b>${fmt.n(e.share85_2024Pct, 1)}%</b> to <b>${fmt.n(e.share85_TPct, 1)}%</b>. At ${params.healthyAgingPct}% healthy-aging compression and ${params.realInflationPctYr}% real inflation, total spending grows from <b>CAD $${fmt.n(e.budget2024B, 1)}B</b> to <b>CAD $${fmt.n(e.budgetTotalB, 1)}B</b>.`;
+    }
+
+    [selP, rYr, rInf, rHa, rImm].forEach((el) => el.addEventListener('input', render));
+    render();
+  </script>
+</body>
+</html>

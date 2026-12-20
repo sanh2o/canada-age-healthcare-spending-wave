@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Methods &amp; Sources · Silver Tsunami Curve</title>
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <header class="mast"><div class="in"></div></header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Methodology &amp; License Guard</div>
+      <h1>Stylized public-report relative age-spending ratios</h1>
+      <p class="lede">Educational fiscal-demography model using rounded publicly reported relative age-cost ratios rather than redistributing restricted raw workbook tables.</p>
+    </section>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Assumptions</h2></div>
+      <ul>
+        <li>Age bands weighted against <code>15–34 = 1.00×</code>: <code>&lt;1: 3.1×</code>, <code>1–14: 0.45×</code>, <code>35–54: 1.15×</code>, <code>55–64: 1.95×</code>, <code>65–74: 3.45×</code>, <code>75–84: 6.40×</code>, <code>85+: 12.20×</code>.</li>
+        <li>Healthy-aging compression reduces senior-cohort (65+) intensity proportionally; working-age immigration slows senior-share drift.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Reproduce locally</h2></div>
+      <pre><code>node --test tests/model.test.mjs
+node scripts/results.mjs
+python3 scripts/qa_domain.py</code></pre>
+      <p class="note">Parent project: <code>TeraCanada</code> sub-project 20 · License: MIT.</p>
+    </div>
+  </main>
+  <footer><div class="in"></div></footer>
+  <script type="module">
+    import { renderChrome } from './js/kit.js';
+    renderChrome({
+      brandMain: 'Silver Tsunami',
+      brandSub: 'TeraCanada',
+      repo: 'https://github.com/sanh2o/canada-age-healthcare-spending-wave',
+      tabs: [['home', 'index.html', 'Provinces'], ['calc', 'calculator.html', 'Calculator'], ['meth', 'methods.html', 'Methods & sources']],
+      active: 'meth',
+      footerHtml: '<span>Stylized public-report ratios</span><span>MIT License</span>',
+    });
+  </script>
+</body>
+</html>
